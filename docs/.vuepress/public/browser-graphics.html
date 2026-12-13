@@ -10,20 +10,28 @@ canvas {vertical-align:middle; width:52px; height:52px; border:1px solid #888; m
 </style>
 <h1>Browser graphics check</h1>
 <p>Every square should be green. Expected RGBA is 0,255,0,255. No data leaves this page.</p>
+<p>WebGL runs with three power preferences. Browsers may use the same GPU for all three.</p>
 <script>
-for (const api of ['2d', 'webgl', 'webgl2']) {
+const tests = [['2d', 'default']];
+for (const api of ['webgl', 'webgl2']) {
+    for (const preference of ['default', 'low-power', 'high-performance']) {
+        tests.push([api, preference]);
+    }
+}
+for (const [api, powerPreference] of tests) {
     const row = document.createElement('section');
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     const result = document.createElement('span');
     row.append(canvas, result);
     document.body.append(row);
-    const show = text => result.textContent = api + ' — ' + text;
+    const label = api === '2d' ? api : api + ' (' + powerPreference + ')';
+    const show = text => result.textContent = label + ' — ' + text;
     canvas.addEventListener('webglcontextlost', () => {
-        result.textContent += ' (context lost)';
+        result.textContent = result.textContent.replace('— pass', '— check') + ' (context lost)';
     });
     try {
-        const gl = canvas.getContext(api);
+        const gl = canvas.getContext(api, api === '2d' ? {} : { powerPreference });
         if (!gl) {
             show('context unavailable');
             continue;

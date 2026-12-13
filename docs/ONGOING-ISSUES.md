@@ -30,7 +30,7 @@ Refer to the following links for more information about Legacy Metal and non-Met
 
 A browser can display normal pages while WebGL content stays blank. Open the <a :href="$withBase('/browser-graphics.html')">browser graphics check</a> to compare Canvas 2D, WebGL and WebGL 2. Each test draws a green square and reads its center pixel. A context can be created and then lost, so checking for WebGL support alone can miss the problem.
 
-On older Macs, System Information can report Metal support even when Safari cannot start WebGL. The Metal version shown there and the GPU family required by [WebKit](https://github.com/WebKit/WebKit/blob/WebKit-7625.2.8.18.3/Source/WebCore/platform/graphics/cocoa/GraphicsContextGLCocoa.mm#L89-L104) are different checks. If Canvas 2D passes and both WebGL tests lose their contexts, check [issue #1192](https://github.com/dortania/OpenCore-Legacy-Patcher/issues/1192) before reinstalling root patches.
+On older Macs, System Information can report Metal support even when Safari cannot start WebGL. The Metal version shown there and the GPU family required by [WebKit](https://github.com/WebKit/WebKit/blob/WebKit-7625.2.8.18.3/Source/WebCore/platform/graphics/cocoa/GraphicsContextGLCocoa.mm#L89-L104) are different checks. If Canvas 2D passes and both WebGL versions lose their contexts with every power preference, check [issue #1192](https://github.com/dortania/OpenCore-Legacy-Patcher/issues/1192) before reinstalling root patches.
 
 When reporting a failure, include your Mac model, GPU, macOS build, browser version, patcher build, which squares appeared green and the three result lines. A pass only confirms a simple draw and readback.
 
