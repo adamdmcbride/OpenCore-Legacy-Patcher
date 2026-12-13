@@ -26,6 +26,11 @@ Refer to the following links for more information about Legacy Metal and non-Met
 
 * [Legacy Metal](https://github.com/dortania/OpenCore-Legacy-Patcher/issues/1008)
 * [Non-Metal](https://github.com/dortania/OpenCore-Legacy-Patcher/issues/108)
+* [WebGL on older GPUs](https://github.com/dortania/OpenCore-Legacy-Patcher/issues/1192)
+
+A browser can display normal pages while WebGL content stays blank. Open the <a :href="$withBase('/browser-graphics.html')">browser graphics check</a> to compare Canvas 2D, WebGL and WebGL 2. Each test draws a green square and reads its center pixel. A context can be created and then lost, so checking for WebGL support alone can miss the problem.
+
+When reporting a failure, include your Mac model, GPU, macOS build, browser version, patcher build, which squares appeared green and the three result lines. A pass only confirms a simple draw and readback.
 
 
 ### USB 1.1 (OHCI/UHCI) Support

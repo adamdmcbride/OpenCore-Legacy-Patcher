@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Browser graphics check</title>
+<style>
+body {font:20px system-ui; margin:6%; color-scheme:light dark}
+section {padding:1em 0; border-top:1px solid #888}
+canvas {vertical-align:middle; width:52px; height:52px; border:1px solid #888; margin-right:1em}
+</style>
+<h1>Browser graphics check</h1>
+<p>Every square should be green. Expected RGBA is 0,255,0,255. No data leaves this page.</p>
+<script>
+for (const api of ['2d', 'webgl', 'webgl2']) {
+    const row = document.createElement('section');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const result = document.createElement('span');
+    row.append(canvas, result);
+    document.body.append(row);
+    const show = text => result.textContent = api + ' — ' + text;
+    canvas.addEventListener('webglcontextlost', () => {
+        result.textContent += ' (context lost)';
+    });
+    try {
+        const gl = canvas.getContext(api);
+        if (!gl) {
+            show('context unavailable');
+            continue;
+        }
+        let pixel, error = 0;
+        if (api === '2d') {
+            gl.fillStyle = '#00ff00';
+            gl.fillRect(0, 0, 64, 64);
+            pixel = gl.getImageData(32, 32, 1, 1).data;
+        } else {
+            gl.clearColor(0, 1, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            pixel = new Uint8Array(4);
+            gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            error = gl.getError();
+        }
+        const pass = !error && pixel.join() === '0,255,0,255';
+        show((pass ? 'pass' : 'check') + ' · RGBA ' + pixel.join() +
+             (error ? ' · GL error 0x' + error.toString(16) : ''));
+    } catch (error) {
+        show(error.name);
+    }
+}
+</script>
+</html>
