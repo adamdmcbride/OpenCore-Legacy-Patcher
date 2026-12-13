@@ -132,7 +132,7 @@ class BuildStorage:
                     if controller.pci_path:
                         logging.info(f"- Found NVMe ({i}) at {controller.pci_path}")
                         self.config["DeviceProperties"]["Add"].setdefault(controller.pci_path, {})["pci-aspm-default"] = nvme_aspm
-                        self.config["DeviceProperties"]["Add"][controller.pci_path.rpartition("/")[0]] = {"pci-aspm-default": nvme_aspm}
+                        self.config["DeviceProperties"]["Add"].setdefault(controller.pci_path.rpartition("/")[0], {})["pci-aspm-default"] = nvme_aspm
                     else:
                         if "-nvmefaspm" not in self.config["NVRAM"]["Add"]["7C436110-AB2A-4BBB-A880-FE41995C9F82"]["boot-args"]:
                             logging.info("- Falling back to -nvmefaspm")
@@ -142,6 +142,8 @@ class BuildStorage:
                         # Avoid injecting NVMeFix when a native Apple NVMe drive is present
                         # https://github.com/acidanthera/NVMeFix/blob/1.0.9/NVMeFix/NVMeFix.cpp#L220-L225
                         support.BuildSupport(self.model, self.constants, self.config).enable_kext("NVMeFix.kext", self.constants.nvmefix_version, self.constants.nvmefix_path)
+                    else:
+                        logging.info(f"- Skipping NVMeFix for controller {i + 1} due to the vendor or device ID exclusion")
 
             if any((controller.vendor_id == 0x106b and controller.device_id in [0x2001, 0x2003]) for controller in nvme_devices):
                 # Restore S1X/S3X NVMe support removed in 14.0 Beta 2
