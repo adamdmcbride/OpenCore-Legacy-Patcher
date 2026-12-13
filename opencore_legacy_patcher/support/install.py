@@ -118,6 +118,8 @@ class disk_installation:
             return False
 
         try:
+            if not self._validate_payload():
+                return False
             self._copy_opencore(mount_path)
             self._install_icon_and_label(mount_path, sd_type, ssd_type, disk_type)
         except subprocess.CalledProcessError as error:
@@ -134,6 +136,25 @@ class disk_installation:
                 subprocess.run(["/usr/sbin/diskutil", "umount", mount_path], stdout=subprocess.PIPE)
 
         logging.info("OpenCore transfer complete")
+        return True
+
+
+    def _validate_payload(self) -> bool:
+        # Check the build before removing anything from the destination.
+        source = self.constants.opencore_release_folder
+        required = ["EFI/OC/OpenCore.efi", "EFI/OC/config.plist"]
+        core_services = "System/Library/CoreServices"
+        if (source / "boot.efi").exists() and not self.constants.boot_efi:
+            # The 4K/5K display workaround uses the diagnostics launcher.
+            required.extend(["boot.efi", f"{core_services}/.diagnostics/Drivers/HardwareDrivers/Product.efi"])
+        else:
+            required.append(f"{core_services}/boot.efi")
+
+        for relative in required:
+            path = source / relative
+            if not path.is_file() or not path.stat().st_size:
+                logging.error(f"Missing or empty OpenCore build file: {relative}")
+                return False
         return True
 
 
