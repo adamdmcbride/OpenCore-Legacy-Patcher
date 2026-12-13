@@ -117,34 +117,56 @@ class disk_installation:
             logging.info("EFI failed to mount!")
             return False
 
+        try:
+            self._copy_opencore(mount_path)
+            self._install_icon_and_label(mount_path, sd_type, ssd_type, disk_type)
+        except subprocess.CalledProcessError as error:
+            logging.error(f"OpenCore transfer failed: {error}")
+            if error.stderr:
+                logging.error(error.stderr.decode(errors="replace"))
+            return False
+        except OSError as error:
+            logging.error(f"OpenCore transfer failed: {error}")
+            return False
+        finally:
+            if not self.constants.recovery_status:
+                logging.info("Unmounting EFI partition")
+                subprocess.run(["/usr/sbin/diskutil", "umount", mount_path], stdout=subprocess.PIPE)
+
+        logging.info("OpenCore transfer complete")
+        return True
+
+
+    def _copy_opencore(self, mount_path: Path) -> None:
         if (mount_path / Path("EFI/OC")).exists():
             logging.info("Removing preexisting EFI/OC folder")
-            subprocess.run(["/bin/rm", "-rf", mount_path / Path("EFI/OC")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["/bin/rm", "-rf", mount_path / Path("EFI/OC")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         if (mount_path / Path("System")).exists():
             logging.info("Removing preexisting System folder")
-            subprocess.run(["/bin/rm", "-rf", mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["/bin/rm", "-rf", mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         if (mount_path / Path("boot.efi")).exists():
             logging.info("Removing preexisting boot.efi")
-            subprocess.run(["/bin/rm", mount_path / Path("boot.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["/bin/rm", mount_path / Path("boot.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         logging.info("Copying OpenCore onto EFI partition")
-        subprocess.run(["/bin/mkdir", "-p", mount_path / Path("EFI")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        subprocess.run(["/bin/cp", "-r", self.constants.opencore_release_folder / Path("EFI/OC"), mount_path / Path("EFI/OC")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        subprocess.run(["/bin/cp", "-r", self.constants.opencore_release_folder / Path("System"), mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(["/bin/mkdir", "-p", mount_path / Path("EFI")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        subprocess.run(["/bin/cp", "-r", self.constants.opencore_release_folder / Path("EFI/OC"), mount_path / Path("EFI/OC")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        subprocess.run(["/bin/cp", "-r", self.constants.opencore_release_folder / Path("System"), mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         if Path(self.constants.opencore_release_folder / Path("boot.efi")).exists():
-            subprocess.run(["/bin/cp", self.constants.opencore_release_folder / Path("boot.efi"), mount_path / Path("boot.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["/bin/cp", self.constants.opencore_release_folder / Path("boot.efi"), mount_path / Path("boot.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
         if self.constants.boot_efi is True:
             logging.info("Converting Bootstrap to BOOTx64.efi")
-            if (mount_path / Path("EFI/BOOT")).exists():
-                subprocess.run(["/bin/rm", "-rf", mount_path / Path("EFI/BOOT")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            Path(mount_path / Path("EFI/BOOT")).mkdir()
-            subprocess.run(["/bin/mv", mount_path / Path("System/Library/CoreServices/boot.efi"), mount_path / Path("EFI/BOOT/BOOTx64.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            subprocess.run(["/bin/rm", "-rf", mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            # The fallback directory may contain files from other bootloaders.
+            (mount_path / "EFI/BOOT").mkdir(exist_ok=True)
+            subprocess.run(["/bin/mv", mount_path / Path("System/Library/CoreServices/boot.efi"), mount_path / Path("EFI/BOOT/BOOTx64.efi")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            subprocess.run(["/bin/rm", "-rf", mount_path / Path("System")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
+
+    def _install_icon_and_label(self, mount_path: Path, sd_type: str, ssd_type: bool, disk_type: str) -> None:
         if self._determine_sd_card(sd_type) is True:
             logging.info("Adding SD Card icon")
             subprocess.run(["/bin/cp", self.constants.icon_path_sd, mount_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -158,6 +180,10 @@ class disk_installation:
             logging.info("Adding Internal Drive icon")
             subprocess.run(["/bin/cp", self.constants.icon_path_internal, mount_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
+        # The BOOTx64 layout removes the CoreServices directory.
+        if self.constants.boot_efi is True:
+            return
+
         logging.info("Adding boot picker label")
         subprocess.run(
         [
@@ -169,13 +195,3 @@ class disk_installation:
         ],
         check=True,
     )
-
-
-        logging.info("Cleaning install location")
-        if not self.constants.recovery_status:
-            logging.info("Unmounting EFI partition")
-            subprocess.run(["/usr/sbin/diskutil", "umount", mount_path], stdout=subprocess.PIPE).stdout.decode().strip().encode()
-
-        logging.info("OpenCore transfer complete")
-
-        return True
