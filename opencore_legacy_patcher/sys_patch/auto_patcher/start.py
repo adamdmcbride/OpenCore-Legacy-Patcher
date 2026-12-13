@@ -278,7 +278,7 @@ Please check the Github page for more information about this release."""
 
         disk_match = False
         for disk in physical_stores:
-            if root_disk in disk:
+            if disk == root_disk or disk.startswith(f"{root_disk}s"):
                 logging.info(f"- Boot drive matches macOS drive ({disk})")
                 disk_match = True
                 break
